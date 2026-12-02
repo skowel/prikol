@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Шарики</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --night:#14183a; --amber:#f2b84b; --coral:#e8654a; --paper:#ede6d6; --violet:#8a6bd6; --teal:#5cc8b0; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin:0; height:100%; background:var(--night); color:var(--paper);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; touch-action:manipulation; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .hud { position:fixed; top:0; left:0; right:0; padding:calc(env(safe-area-inset-top,0px) + 12px) 56px 0 18px;
+    display:flex; justify-content:space-between; align-items:flex-start; font-size:22px; font-weight:700; pointer-events:none; }
+  .mid { text-align:center; font-size:18px; color:var(--amber); min-height:24px; }
+  .mid small { display:block; font-size:13px; color:var(--paper); opacity:.7; font-weight:500; }
+  .lives { letter-spacing:4px; color:var(--coral); }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:safe center;
+    gap:12px; text-align:center; padding:24px 18px; background:rgba(20,24,58,.4); overflow-y:auto; }
+  .screen.hidden, .hidden { display:none !important; }
+  h1 { margin:0; font-size:42px; line-height:1.05; color:var(--amber); }
+  p { margin:0; font-size:16px; max-width:320px; line-height:1.4; }
+  button { font:inherit; cursor:pointer; }
+  .big { margin-top:6px; font-size:20px; font-weight:700; padding:14px 38px; border:0; border-radius:999px; background:var(--amber); color:var(--night); }
+  .big:active, .mode:active { transform:scale(.97); }
+  .big.alt { background:transparent; color:var(--paper); border:2px solid rgba(237,230,214,.35); }
+  .big:disabled { opacity:.5; }
+  button:focus-visible { outline:3px solid var(--paper); outline-offset:3px; }
+  #list { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; }
+  .mode { display:grid; grid-template-columns:1fr auto; gap:2px 10px; text-align:left; width:100%; padding:12px 14px;
+    background:rgba(20,24,58,.8); color:var(--paper); border:1.5px solid rgba(242,184,75,.5); border-radius:14px; }
+  .mode b { font-size:18px; color:var(--amber); }
+  .mode span { grid-column:1; font-size:13px; opacity:.8; line-height:1.3; }
+  .mode em { grid-row:1 / span 2; grid-column:2; align-self:center; font-style:normal; font-size:14px; font-weight:700; }
+  .mode em { text-align:right; }
+  .mode span.prev { grid-column:1 / -1; font-size:12px; opacity:.7; }
+  .mode:disabled { opacity:.55; border-color:rgba(237,230,214,.2); cursor:default; }
+  .mode:disabled b { color:var(--paper); }
+  .tut { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0px) + 18px); padding:14px 16px; text-align:left;
+    background:rgba(20,24,58,.93); border:1.5px solid rgba(237,230,214,.25); border-radius:16px; pointer-events:none; }
+  .tut b { color:var(--amber); font-size:18px; }
+  .tut p { margin-top:4px; font-size:15px; max-width:none; }
+  .tut .big { pointer-events:auto; margin-top:10px; padding:10px 28px; font-size:17px; }
+  #exit { position:fixed; right:12px; top:calc(env(safe-area-inset-top,0px) + 8px); width:34px; height:34px; padding:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    background:rgba(237,230,214,.16); border:0; border-radius:50%; }
+  #exit i { display:block; width:12px; height:3px; border-radius:2px; background:var(--paper); }
+  h1, .screen p { text-shadow:0 1px 10px rgba(20,24,58,.95); }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .col { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; }
+  #toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + 56px); transform:translateX(-50%); z-index:50; max-width:88%;
+    padding:10px 16px; background:#f2b84b; color:#14183a; font-weight:700; font-size:14px; border-radius:14px; text-align:center; pointer-events:none; }
+  .set { width:100%; max-width:340px; display:grid; grid-template-columns:1fr 1.3fr; gap:18px 14px; align-items:center; text-align:left; font-size:16px; }
+  .set input[type=range] { width:100%; accent-color:var(--amber); }
+  .sw { padding:8px 0; border-radius:999px; border:2px solid rgba(237,230,214,.35); background:transparent; color:var(--paper); font-weight:700; font-size:15px; }
+  .sw[aria-pressed=true] { background:var(--amber); color:var(--night); border-color:var(--amber); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><span id="score">0</span><div class="mid" id="combo"></div><span class="lives" id="lives"></span></div>
+<div class="tut hidden" id="tut"><b id="tutT"></b><p id="tutX"></p><button class="big hidden" id="tutNext">Готово</button></div>
+<button id="exit" class="hidden" aria-label="В меню"><i></i><i></i><i></i></button>
+
+<div class="screen" id="menu">
+  <h1>Шарики</h1>
+  <p>Лопай шарики, не трогай бомбы и копи комбо.</p>
+  <button class="big" id="menuPlay" disabled>Играть</button>
+  <button class="big alt" id="menuShop">Магазин</button>
+  <button class="big alt" id="menuSet">Настройки</button>
+</div>
+
+<div class="screen hidden" id="modes">
+  <h1>Сложность</h1>
+  <div id="list"></div>
+  <div class="btns"><button class="big alt" id="modesBack">Назад</button><button class="big alt" id="modesShop">Магазин</button><button class="big alt" id="modesSet">Настройки</button></div>
+</div>
+
+<div class="screen hidden" id="over">
+  <h1 id="overT"></h1>
+  <p id="overX"></p>
+  <button class="big" id="again">Ещё раз</button>
+  <button class="big alt" id="toModes">Выбор сложности</button>
+</div>
+
+<div class="screen hidden" id="settings">
+  <h1>Настройки</h1>
+  <div class="set">
+    <label for="musicR">Музыка</label><input type="range" id="musicR" min="0" max="100">
+    <label for="sfxR">Звуки</label><input type="range" id="sfxR" min="0" max="100">
+    <span>Анимированный фон</span><button class="sw" id="bgSw" role="switch" aria-pressed="true">Вкл</button>
+  </div>
+  <button class="big" id="setBack">Назад</button>
+</div>
+
+<div class="screen hidden" id="shop">
+  <h1>Магазин</h1>
+  <div id="coins" style="font-size:22px;font-weight:700;color:var(--amber)"></div>
+  <div class="col" id="shopList"></div>
+  <p id="achX" style="text-align:left;font-size:13px;opacity:.85;line-height:1.6"></p>
+  <button class="big alt" id="shopBack">Назад</button>
+</div>
+<div class="hidden" id="toast"></div>
+
+<div class="screen hidden" id="daily">
+  <h1>Подарок дня</h1>
+  <p id="dailyX"></p>
+  <button class="big" id="dailyGo">Забрать</button>
+</div>
+
+<div class="screen hidden" id="pause">
+  <h1>Пауза</h1>
+  <button class="big" id="pauseGo">Продолжить</button>
+  <button class="big alt" id="pauseEnd">Завершить игру</button>
+</div>
+
+<div class="screen hidden" id="goal">
+  <h1>500 очков!</h1>
+  <p id="goalX"></p>
+  <button class="big" id="goalGo">Продолжить</button>
+  <button class="big alt" id="goalMenu">Главное меню</button>
+</div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#14183a'); tg.setBackgroundColor('#14183a'); } catch(e){} }
+const haptic = (t) => { try { tg.HapticFeedback.impactOccurred(t); } catch(e){} };
+const notify = (t) => { try { tg.HapticFeedback.notificationOccurred(t); } catch(e){} };
+const $ = (id) => document.getElementById(id);
+
+const cv = $('c'), ctx = cv.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+}
+addEventListener('resize', resize); resize();
+const stars = Array.from({length: 60}, () => ({x: Math.random(), y: Math.random(), r: Math.random() * 1.4 + .3}));
+
+// ---------- режимы ----------
+const GOAL = 500;       // очков для открытия следующей сложности
+const REGEN_EVERY = 25; // +1 HP за каждые 25 комбо
+const M3 = { n:'Сложная', d:'Все шарики и бомбы', lives:3, pw:.07, rate:1.25, cap:140, i0:1.2, ir:.009, imin:.42, burst:40,
+  bomb:t=>Math.min(.2,.07+t*.002), dbl:t=>Math.min(.2,.08+t*.002), tgh:t=>Math.min(.09,.03+t*.001) };
+const MODES = {
+  1: { n:'Мирная', d:'Без бомб, изредка синие шарики, медленный темп', lives:3, pw:.06, rate:.8, cap:90, i0:1.2, ir:.005, imin:.65, burst:0,
+       bomb:t=>0, dbl:t=>Math.min(.1,.04+t*.001), tgh:t=>0 },
+  2: { n:'Лёгкая', d:'Синие и редкие фиолетовые шарики, мало бомб', lives:3, pw:.07, rate:1.1, cap:130, i0:1.2, ir:.007, imin:.6, burst:60,
+       bomb:t=>Math.min(.09,.04+t*.0007), dbl:t=>Math.min(.15,.07+t*.0015), tgh:t=>Math.min(.05,.015+t*.0006) },
+  3: M3,
+  4: Object.assign({}, M3, { n:'Хардкор', d:'Прежняя «Сложная», но одна жизнь', lives:1,
+       rate:1.5, cap:160, i0:1.1, ir:.01, imin:.36, burst:35,
+       bomb:t=>Math.min(.3,.1+t*.003), dbl:t=>Math.min(.2,.08+t*.002), tgh:t=>Math.min(.12,.04+t*.0015) }),
+  5: { n:'Блиц', d:'60 секунд: бомбы отнимают 3 с, часы +5 с, босс +8 с', lives:3, pw:.1, rate:1.4, cap:150, i0:.75, ir:.004, imin:.4, burst:30,
+       bomb:t=>Math.min(.18,.07+t*.002), dbl:t=>.15, tgh:t=>.06 }
+};
+const RANKS = [
+  { min:0,    n:'',        c:'#f2b84b', bd:'rgba(237,230,214,.35)', bg:'rgba(20,24,58,.55)', glow:'none' },
+  { min:500,  n:'Медь',    c:'#e2995c', bd:'#c77a3b', bg:'linear-gradient(135deg, rgba(128,70,30,.9), rgba(58,31,14,.92))', glow:'none' },
+  { min:1000, n:'Серебро', c:'#e4eaf3', bd:'#d5dce8', bg:'linear-gradient(135deg, rgba(122,132,150,.9), rgba(50,56,70,.93))', glow:'none' },
+  { min:1500, n:'Золото',  c:'#ffd860', bd:'#f5c542', bg:'linear-gradient(135deg, rgba(170,126,18,.9), rgba(76,54,6,.93))', glow:'0 0 14px rgba(245,197,66,.45)' },
+  { min:2000, n:'Алмаз',   c:'#9aeaff', bd:'#8fe8ff', bg:'linear-gradient(135deg, rgba(34,140,184,.92), rgba(14,50,92,.94))', glow:'0 0 16px rgba(143,232,255,.55)' }
+];
+const STEPS = [500, 1000, 1500, 2000, 3000];
+function rank(sc) { let r = RANKS[0]; for (const x of RANKS) if (sc >= x.min) r = x; return r; }
+function nextGoal(sc) { return STEPS.find(x => x > sc) || null; }
+const LOCK = { 1:'Сначала пройди обучение', 2:'500 очков на «Мирной»', 3:'500 очков на «Лёгкой»', 4:'500 очков на «Мирной», «Лёгкой» и «Сложной»', 5:'500 очков на «Лёгкой»' };
+
+// ---------- прогресс ----------
+const save = { tut:false, best:{1:0,2:0,3:0,4:0,5:0}, prev:{}, coins:0, up:{ hp:0, frz:0, luck:0, reach:0, chain:0 }, st:{ pops:0, bosses:0, games:0, combo:0, chains:0, titans:0 }, ach:{}, day:{ last:0, streak:0 }, q:{ d:0, p:[0,0,0], c:[0,0,0] }, skin:0, skins:{ 0:1 }, set:{ music:.6, sfx:.8, bg:true } };
+const useCloud = !!(tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'));
+function persist() {
+  const s = JSON.stringify(save);
+  try { useCloud ? tg.CloudStorage.setItem('save', s) : localStorage.setItem('save', s); } catch(e){}
+}
+function loadSave() {
+  let done = false;
+  const apply = (v) => {
+    if (done) return; done = true;
+    try { if (v) { const o = JSON.parse(v); save.tut = !!o.tut; for (const k of [1,2,3,4,5]) save.best[k] = +(o.best && o.best[k]) || 0;
+      if (typeof o.coins === 'number') save.coins = o.coins;
+      if (o.up) for (const k in save.up) save.up[k] = Math.min(3, +o.up[k] || 0);
+      if (o.st) for (const k in save.st) save.st[k] = +o.st[k] || 0;
+      if (o.ach) save.ach = o.ach;
+      if (o.day) save.day = { last: +o.day.last || 0, streak: +o.day.streak || 0 };
+      if (o.q && Array.isArray(o.q.p) && Array.isArray(o.q.c)) save.q = o.q;
+      if (typeof o.skin === 'number') save.skin = o.skin;
+      if (o.skins) save.skins = o.skins;
+      if (o.prev) for (const k of [1,2,3,4,5]) if (typeof o.prev[k] === 'number') save.prev[k] = o.prev[k];
+      if (o.set) { for (const k of ['music','sfx']) if (typeof o.set[k] === 'number') save.set[k] = Math.min(1, Math.max(0, o.set[k]));
+        if (typeof o.set.bg === 'boolean') save.set.bg = o.set.bg; } } } catch(e){}
+    applyVol(); syncSettings();
+    $('menuPlay').disabled = false;
+    applySkin(); checkDaily();
+  };
+  if (useCloud) {
+    try { tg.CloudStorage.getItem('save', (e, v) => apply(e ? null : v)); setTimeout(() => apply(null), 2000); } catch(e){ apply(null); }
+  } else { let v = null; try { v = localStorage.getItem('save'); } catch(e){} apply(v); }
+}
+function isUnlocked(id) {
+  const b = save.best;
+  if (id === 0) return true;
+  if (id === 1) return save.tut;
+  if (id === 5) return b[2] >= GOAL;
+  if (id === 4) return b[1] >= GOAL && b[2] >= GOAL && b[3] >= GOAL;
+  return b[id - 1] >= GOAL;
+}
+
+// ---------- магазин и достижения ----------
+const UPS = [
+  { k:'hp',    n:'Запас прочности', d:'+1 HP на старте (Мирная, Лёгкая, Сложная)', cost:[80, 200, 450] },
+  { k:'frz',   n:'Долгий холод',    d:'заморозка длится дольше на 2 с',            cost:[60, 140, 300] },
+  { k:'luck',  n:'Удача',           d:'бонусные шарики появляются чаще на 20%',    cost:[70, 160, 350] },
+  { k:'reach', n:'Широкий палец',   d:'тап срабатывает с большего расстояния',     cost:[60, 140, 300] },
+  { k:'chain', n:'Цепная реакция',  d:'цепь одноцветных шаров достаёт дальше',      cost:[70, 160, 350] }
+];
+const BEST = () => [1,2,3,4,5].map(i => save.best[i]);
+const ACH = [
+  { t:'Лопни 100 шариков', c:20, ok:() => save.st.pops >= 100 }, { t:'Лопни 1000 шариков', c:100, ok:() => save.st.pops >= 1000 },
+  { t:'Комбо 25', c:30, ok:() => save.st.combo >= 25 }, { t:'Комбо 100', c:150, ok:() => save.st.combo >= 100 },
+  { t:'Победи босса', c:40, ok:() => save.st.bosses >= 1 }, { t:'Победи 5 боссов', c:120, ok:() => save.st.bosses >= 5 },
+  { t:'20 шариков цепью', c:40, ok:() => save.st.chains >= 20 },
+  { t:'1000 очков за игру', c:100, ok:() => BEST().some(v => v >= 1000) }, { t:'Алмазный ранг', c:300, ok:() => BEST().some(v => v >= 2000) },
+  { t:'Победи супер-босса', c:200, ok:() => save.st.titans >= 1 }
+];
+const dayNum = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5);
+const DR = [10, 15, 20, 30, 40, 60, 120]; // награда по дням серии
+const QP = [
+  { t:'Лопни 150 шариков', k:'pops', n:150, c:30 }, { t:'Набери комбо 30', k:'combo', n:30, c:30, max:true },
+  { t:'Победи босса', k:'boss', n:1, c:40 }, { t:'Собери 5 бонусов', k:'pw', n:5, c:30 },
+  { t:'Сыграй 3 игры', k:'games', n:3, c:25 }, { t:'Набери 600 очков за игру', k:'score', n:600, c:50, max:true },
+  { t:'Сделай 15 шариков цепью', k:'chain', n:15, c:35 }
+];
+const SKINS = [
+  { n:'Классика', cost:0,   c:['#f2b84b', '#e8654a', '#5cc8b0', '#ede6d6'] },
+  { n:'Неон',     cost:150, c:['#ff4fd8', '#4ff0ff', '#b6ff4f', '#ffee4f'] },
+  { n:'Леденцы',  cost:250, c:['#ff8fab', '#ffc2d1', '#a0e7e5', '#fbe7c6'] },
+  { n:'Золото и сталь', cost:400, c:['#ffd23f', '#e0b050', '#c0c8d4', '#8fa0b8'] }
+];
+function applySkin() { COLORS.splice(0, 4, ...SKINS[save.skins[save.skin] ? save.skin : 0].c); }
+function qActive() {
+  const n = dayNum();
+  if (save.q.d !== n) save.q = { d: n, p: [0, 0, 0], c: [0, 0, 0] };
+  return [n % 7, (n + 2) % 7, (n + 4) % 7].map(i => QP[i]);
+}
+function qEvt(k, v) {
+  if (!mode) return;
+  qActive().forEach((q, i) => {
+    if (q.k !== k || save.q.p[i] >= q.n) return;
+    save.q.p[i] = Math.min(q.n, q.max ? Math.max(save.q.p[i], v) : save.q.p[i] + (v || 1));
+    if (save.q.p[i] >= q.n) { toast('Задание выполнено: ' + q.t); sfx('chime'); }
+  });
+}
+function updBadge() {
+  const has = qActive().some((q, i) => save.q.p[i] >= q.n && !save.q.c[i]), t = 'Магазин' + (has ? ' ●' : '');
+  $('menuShop').textContent = t; $('modesShop').textContent = t;
+}
+function checkDaily() {
+  const n = dayNum(), d = save.day; if (d.last === n) return;
+  const st = d.last === n - 1 ? d.streak + 1 : 1, r = DR[(st - 1) % 7];
+  $('dailyX').innerHTML = `Серия: <b>${st}</b> дн. подряд<br>Награда: <b>+${r} 🪙</b><br><small>Заходи каждый день: на 7-й день +${DR[6]}!</small>`;
+  $('dailyGo').onclick = () => { save.coins += r; d.last = n; d.streak = st; persist(); sfx('chime'); showScreen('menu'); toast('+' + r + ' монет'); };
+  showScreen('daily');
+}
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.add('hidden'), 3500); }
+function checkAch() {
+  const got = ACH.filter((a, i) => !save.ach[i] && a.ok());
+  if (!got.length) return;
+  got.forEach(a => { save.ach[ACH.indexOf(a)] = 1; save.coins += a.c; });
+  toast('Достижение: ' + got.map(a => a.t).join(', ') + ' (+' + got.reduce((n, a) => n + a.c, 0) + ' монет)'); sfx('chime'); notify('success');
+}
+let shopBack = 'menu';
+function showShop(from) {
+  if (from) shopBack = from;
+  $('coins').textContent = '🪙 ' + save.coins;
+  const el = $('shopList'); el.innerHTML = '';
+  const hq = document.createElement('p'); hq.textContent = 'Задания на сегодня'; el.appendChild(hq);
+  qActive().forEach((q, i) => {
+    const p = save.q.p[i], done = p >= q.n, got = save.q.c[i], b = document.createElement('button');
+    b.className = 'mode'; b.disabled = !done || !!got;
+    b.innerHTML = `<b>${q.t}</b><span>${got ? 'Получено ✓' : p + ' / ' + q.n}</span><em>+${q.c} 🪙</em>`;
+    b.onclick = () => { save.coins += q.c; save.q.c[i] = 1; persist(); sfx('chime'); showShop(); };
+    el.appendChild(b);
+  });
+  const hu = document.createElement('p'); hu.textContent = 'Улучшения'; el.appendChild(hu);
+  for (const u of UPS) {
+    const lv = save.up[u.k], max = lv >= 3, cost = u.cost[lv], b = document.createElement('button');
+    b.className = 'mode'; b.disabled = max || save.coins < cost;
+    b.innerHTML = `<b>${u.n}</b><span>${u.d}</span><em>${max ? 'MAX' : cost + ' 🪙'}<br><small>ур. ${lv}/3</small></em>`;
+    b.onclick = () => { save.coins -= cost; save.up[u.k]++; persist(); sfx('chime'); showShop(); };
+    el.appendChild(b);
+  }
+  const hs = document.createElement('p'); hs.textContent = 'Скины шариков'; el.appendChild(hs);
+  SKINS.forEach((k, i) => {
+    const own = save.skins[i], on = save.skin === i, b = document.createElement('button'); b.className = 'mode';
+    b.disabled = on || (!own && save.coins < k.cost);
+    b.innerHTML = `<b>${k.n}</b><span>${k.c.map(c => `<i style="font-style:normal;color:${c}">●</i>`).join(' ')}</span><em>${on ? 'надет' : own ? 'выбрать' : k.cost + ' 🪙'}</em>`;
+    b.onclick = () => { if (!own) { save.coins -= k.cost; save.skins[i] = 1; } save.skin = i; applySkin(); persist(); sfx('chime'); showShop(); };
+    el.appendChild(b);
+  });
+  $('achX').innerHTML = '<b>Достижения</b><br>' + ACH.map((a, i) => (save.ach[i] ? '✓ ' : '○ ') + a.t + ' (+' + a.c + ')').join('<br>');
+  showScreen('shop');
+}
+
+// ---------- экраны ----------
+function showScreen(id) { for (const s of ['menu','modes','over','settings','goal','shop','pause','daily']) $(s).classList.toggle('hidden', s !== id); updBadge(); }
+function showModes() {
+  const list = $('list'); list.innerHTML = '';
+  for (const id of [0,1,2,3,4,5]) {
+    const ok = isUnlocked(id), b = document.createElement('button');
+    b.className = 'mode'; b.disabled = !ok;
+    const name = id ? MODES[id].n : 'Обучение';
+    const desc = !ok ? LOCK[id] : id ? MODES[id].d : 'Основные механики игры';
+    let right = '', extra = '';
+    if (!ok) right = '🔒';
+    else if (id === 0) right = save.tut ? 'пройдено ✓' : '';
+    else {
+      const bs = save.best[id], rk = rank(bs), nx = nextGoal(bs);
+      right = nx ? `${bs}/${nx}` : String(bs);
+      if (rk.n) right += `<br><small style="color:${rk.c}">${rk.n}</small>`;
+      b.style.background = rk.bg; b.style.borderColor = rk.bd; b.style.boxShadow = rk.glow;
+      if (typeof save.prev[id] === 'number') extra = `<span class="prev">Прошлый счёт: ${save.prev[id]}</span>`;
+    }
+    b.innerHTML = `<b>${name}</b><span>${desc}</span><em>${right}</em>${extra}`;
+    b.onclick = () => start(id);
+    list.appendChild(b);
+  }
+  showScreen('modes');
+}
+
+// ---------- игра ----------
+const COLORS = ['#f2b84b', '#e8654a', '#5cc8b0', '#ede6d6'];
+const PW = { heart:'#ff6b8b', freeze:'#7fd8ff', star:'#ffd23f', blast:'#ff9f43', x2:'#b388ff', time:'#6df2a8' };
+const PWG = { heart:'♥', freeze:'❄', star:'★', blast:'✸', x2:'×2', time:'+5', explo:'✹' };
+function ballCol(b) { return PW[b.type] || (b.type === 'explo' ? '#ff5a2a' : b.type === 'boss' ? (b.ghost ? '#6a4fb3' : '#b5413a') : b.type === 'tough' ? '#8a6bd6' : b.type === 'double' ? '#4aa3ff' : b.color); }
+let parts = [], skyT = 0;
+function burst(x, y, c, n, sp) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.29, v = (sp || 160) * (.3 + Math.random());
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: .5 + Math.random() * .5, s: 2 + Math.random() * 3, c }); }
+}
+const SKY = [[[20,24,58],[44,34,96]], [[40,22,70],[150,66,92]], [[14,44,84],[52,128,138]]]; // ночь, закат, рассвет
+function hills(col, base, amp, k, sp) {
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-20, H + 20);
+  for (let x = -20; x <= W + 20; x += 20) ctx.lineTo(x, base + Math.sin((x + skyT * sp) / k) * amp);
+  ctx.lineTo(W + 20, H + 20); ctx.fill();
+}
+function drawSky(now, dt) {
+  skyT += dt / 40; const a = ((Math.floor(skyT) % 3) + 3) % 3, f = skyT - Math.floor(skyT), e = f * f * (3 - 2 * f);
+  const A = SKY[a], B = SKY[(a + 1) % 3], mix = (p, q) => p.map((v, i) => Math.round(v + (q[i] - v) * e));
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgb(' + mix(A[0], B[0]) + ')'); g.addColorStop(1, 'rgb(' + mix(A[1], B[1]) + ')');
+  ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  const mg = ctx.createRadialGradient(W * .8, H * .13, 4, W * .8, H * .13, 70);
+  mg.addColorStop(0, 'rgba(255,244,214,.9)'); mg.addColorStop(.25, 'rgba(255,244,214,.35)'); mg.addColorStop(1, 'rgba(255,244,214,0)');
+  ctx.fillStyle = mg; ctx.fillRect(W * .8 - 70, H * .13 - 70, 140, 140);
+  for (const st of stars) {
+    ctx.globalAlpha = .25 + .6 * Math.abs(Math.sin(now / 900 + st.x * 20)); ctx.fillStyle = '#ede6d6';
+    ctx.beginPath(); ctx.arc(st.x * W, (st.y * H + skyT * 40 * st.r) % H, st.r, 0, 6.29); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  hills('rgba(10,12,34,.5)', H * .9, 18, 70, 400); hills('rgba(8,9,26,.65)', H * .96, 14, 45, 900);
+}
+let mode = 1, maxLives = 3, balls = [], fx = [], score = 0, lives = 3, combo = 0, maxCombo = 0;
+let elapsed = 0, running = false, last = 0, spawnT = 0, shake = 0, tutStep = 0, tutT = 0, goalHit = false, paused = false, freezeT = 0, rainIn = 35, rainLeft = 0, tutCycle = 0, x2T = 0, bossIn = 55, timeLeft = 60, bossN = 0, titan = null, titanIn = 100;
+
+const MULT_STEP = 10, MULT_MAX = 10; // +1 к множителю за каждые 10 комбо
+function mult() { return Math.min(1 + Math.floor(combo / MULT_STEP), MULT_MAX) * (x2T > 0 ? 2 : 1); }
+function updateHud() {
+  $('score').textContent = mode ? score : '';
+  $('lives').textContent = mode === 5 ? '⏱ ' + Math.ceil(Math.max(0, timeLeft)) : mode ? '●'.repeat(lives) + '○'.repeat(maxLives - lives) : '';
+  $('combo').innerHTML = combo >= 2 ? `Комбо ${combo}<small>очки ×${mult()}</small>` : '';
+}
+function resetCombo() { if (combo) { combo = 0; updateHud(); } }
+function addFx(x, y, text, color, dur, size) { fx.push({ x, y, t: 0, text, color, dur, size }); }
+
+function start(id) {
+  mode = id; maxLives = id ? MODES[id].lives + (id >= 1 && id <= 3 ? save.up.hp : 0) : 3; lives = maxLives;
+  balls = []; fx = []; score = 0; combo = 0; maxCombo = 0; elapsed = 0; spawnT = .3; shake = 0; tutStep = 0; tutT = .5;
+  running = true; goalHit = false; paused = false; freezeT = 0; rainIn = id === 5 ? 20 : 35; rainLeft = 0; tutCycle = 0; x2T = 0; bossIn = id === 5 ? 18 : 55; timeLeft = 60; bossN = 0; titan = null; titanIn = 100; parts = [];
+  $('menu').classList.add('hidden'); $('modes').classList.add('hidden'); $('over').classList.add('hidden');
+  $('exit').classList.remove('hidden'); $('tut').classList.toggle('hidden', id !== 0);
+  if (id === 0) tutShow();
+  bgBalls = []; bgFx = []; bgCombo = 0; updateHud();
+}
+function stopRun() { running = false; paused = false; balls = []; titan = null; $('exit').classList.add('hidden'); $('tut').classList.add('hidden'); }
+
+function diff() {
+  const m = MODES[mode], t = elapsed;
+  return { speed: 80 + Math.min(t * m.rate, m.cap), interval: Math.max(m.imin, m.i0 - t * m.ir),
+    burst: m.burst ? 1 + Math.floor(t / m.burst) : 1, bomb: m.bomb(t), double: m.dbl(t), tough: m.tgh(t), pw: m.pw };
+}
+function bossAI(b, dt) {
+  b.cd = (b.cd === undefined ? 2 : b.cd) - dt;
+  if (!b.rage && b.hp <= b.maxhp / 2) { // ярость: быстрее, шире мотает, зовёт подмогу
+    b.rage = 1; b.amp = Math.min(W / 2 - b.r - 4, 105); b.v *= 1.5;
+    addFx(b.cx, b.y, 'ЯРОСТЬ!', '#ff3b3b', 1, 30); spawnOne({ speed: 100 }, pickPower());
+  }
+  if (b.ghost) { // призрак: временами неуязвим
+    b.gt = (b.gt === undefined ? 2 : b.gt) - dt;
+    if (b.gt <= 0) { b.off = !b.off; b.gt = b.off ? 1.3 : 2.2; }
+  }
+  if (b.cd <= 0) { // сбрасывает бомбы вниз
+    b.cd = b.rage ? 1.8 : 2.8;
+    tBall('bomb', b.cx, b.y + b.r * 1.5, -170);
+    if (b.rage) { tBall('bomb', b.cx - 75, b.y + b.r * 1.5, -190); tBall('bomb', b.cx + 75, b.y + b.r * 1.5, -190); }
+  }
+}
+function spawnBoss() {
+  const r = 60, hp = (mode === 5 ? 13 : mode === 2 ? 12 : 16) + 3 * Math.min(4, bossN);
+  balls.push({ type:'boss', r, x: W / 2, cx: W / 2, y: H + r, v: 38, ph: Math.random() * 6.28, hp, maxhp: hp, flash: 0, amp: Math.min(70, W / 2 - r - 4), ghost: bossN % 2 === 1 });
+  addFx(W / 2, H * .4, bossN % 2 === 1 ? 'БОСС: ПРИЗРАК!' : 'БОСС: СТРЕЛОК!', '#e8654a', 1.6, 36); haptic('heavy'); sfx('miss'); shake = .2;
+}
+function pickPower() {
+  const opts = [['freeze', 3], ['star', 3], ['blast', 2], ['x2', 2]];
+  if (mode === 5) opts.push(['time', 5]);
+  if (mode > 0 && lives < maxLives) opts.push(['heart', 3]); // сердечко только когда есть что лечить
+  let r = Math.random() * opts.reduce((a, o) => a + o[1], 0);
+  for (const o of opts) { if ((r -= o[1]) < 0) return o[0]; }
+  return 'star';
+}
+function spawnOne(d, ft) {
+  const roll = Math.random();
+  const type = ft || (Math.random() < (d.pw || 0) * (1 + .2 * save.up.luck) ? pickPower()
+    : roll < d.bomb ? 'bomb' : roll < d.bomb + d.tough ? 'tough' : roll < d.bomb + d.tough + d.double ? 'double' : 'normal');
+  const r = type === 'tough' ? 36 + Math.random() * 8 : type === 'double' ? 30 + Math.random() * 8
+    : type === 'star' ? 22 : PW[type] ? 30 : 26 + Math.random() * 12;
+  let x = r + Math.random() * (W - 2 * r);
+  for (let k = 0; k < 10; k++) {
+    const cx = r + Math.random() * (W - 2 * r);
+    if (balls.every(o => o.y < H - 140 || Math.abs(o.x - cx) > o.r + r + 12)) { x = cx; break; }
+  }
+  const hp = type === 'tough' ? 3 : type === 'double' ? 2 : 1;
+  balls.push({ type, r, x, cx: x, y: H + r,
+    v: d.speed * (0.85 + Math.random() * 0.4) * (type === 'tough' ? 0.8 : type === 'star' ? 1.7 : 1),
+    ph: Math.random() * 6.28, hp, maxhp: hp, flash: 0, color: COLORS[Math.floor(Math.random() * COLORS.length)],
+    amp: mode >= 2 && !PW[type] && type !== 'bomb' && Math.random() < .22 ? 46 : 8 });
+}
+
+// ---------- обучение ----------
+const TUT = [
+  { t:'Шарик', x:'Тапни по шарику, чтобы лопнуть его. Соседние шарики того же цвета лопаются цепью!', type:'normal' },
+  { t:'Синий: 2 тапа', x:'Синий шарик лопается со второго тапа. Точки показывают, сколько тапов осталось. Лопни его.', type:'double' },
+  { t:'Фиолетовый: 3 тапа', x:'Фиолетовый самый прочный, зато даёт больше очков. Лопни его.', type:'tough' },
+  { t:'Бомба', x:'Тап по бомбе отнимает 1 HP и сбрасывает комбо. Не трогай её, дай ей улететь.', type:'bomb' },
+  { t:'Комбо', x:'Лопай шарики подряд без промахов. Каждые 10 комбо повышают множитель очков, максимум ×10. Набери комбо 5.', type:'normal', multi:true },
+  { t:'Бонусы', x:'Особые шарики не отнимают HP, если улетят. ♥ даёт +1 HP, ❄ замедляет всё на 5 секунд, ★ даёт +10 очков, ×2 удваивает очки на 10 секунд, ✸ лопает всё на экране и обезвреживает бомбы. Бывает «Дождь шариков», а позже приходит босс: его надо лопать много раз, иначе он улетит и отнимет HP.', info:true, cycle:['heart','freeze','star','x2','blast'] },
+  { t:'Жизни', x:'У тебя 3 HP. Улетевший шарик и тап по бомбе отнимают 1 HP. Тап мимо и упущенный шарик сбрасывают комбо. Каждые 25 комбо возвращают 1 HP.', info:true }
+];
+function tutShow() {
+  const s = TUT[tutStep];
+  $('tutT').textContent = `${s.t} (${tutStep + 1}/${TUT.length})`; $('tutX').textContent = s.x;
+  $('tutNext').classList.toggle('hidden', !s.info); $('tutNext').textContent = tutStep === TUT.length - 1 ? 'Готово' : 'Далее';
+}
+function tutAdvance() {
+  addFx(W / 2, H / 2, 'Верно!', '#5cc8b0'); notify('success');
+  sfx('chime'); tutStep++; balls = []; tutT = .9; tutShow();
+}
+function tutEvt(e, b) {
+  const s = TUT[tutStep]; if (!s || s.info) return;
+  if (e === 'pop' && (s.multi ? combo >= 5 : b.type === s.type)) return tutAdvance();
+  if (e === 'esc' && s.type === 'bomb' && b.type === 'bomb') return tutAdvance();
+  if (e === 'bomb') addFx(b.cx, b.y, 'В игре: −1 HP', '#e8654a');
+  tutT = .5;
+}
+function finishTutorial() {
+  save.tut = true; persist(); stopRun(); showModes();
+}
+
+// ---------- конец игры ----------
+function loseLife() { if (mode === 5) return; lives--; updateHud(); if (lives <= 0) end(); }
+function end() {
+  stopRun();
+  const before = [1,2,3,4,5].filter(isUnlocked), m = mode;
+  const isNew = score > save.best[m];
+  if (isNew) save.best[m] = score;
+  save.prev[m] = score;
+  const earned = Math.floor(score / 10); save.coins += earned;
+  save.st.combo = Math.max(save.st.combo, maxCombo); save.st.games++;
+  qEvt('games'); qEvt('score', score); checkAch(); persist();
+  const opened = [1,2,3,4,5].filter(i => isUnlocked(i) && !before.includes(i)).map(i => '«' + MODES[i].n + '»');
+  $('overT').textContent = 'Счёт: ' + score;
+  $('overX').textContent = (isNew ? 'Новый рекорд! ' : '') + 'Лучшее комбо: ' + maxCombo + '.' + (opened.length ? ' Открыта сложность ' + opened.join(', ') + '!' : '') + (rank(save.best[m]).n ? ' Ранг: ' + rank(save.best[m]).n + '.' : '') + ' Монеты: +' + earned + '.';
+  $('again').onclick = () => start(m);
+  showScreen('over'); notify(opened.length ? 'success' : 'error'); sfx(opened.length ? 'chime' : 'over');
+}
+
+function tBall(type, x, y, v) {
+  balls.push({ type, r: type === 'explo' ? 32 : 28, x, cx: x, y, v, ph: Math.random() * 6.28, hp: 1, maxhp: 1, flash: 0, amp: 8, color: '#ff7a3d' });
+}
+function startTitan() {
+  const hp = mode === 2 ? 30 : 45;
+  titan = { hp, maxhp: hp, x: W / 2, y: H * .36, r: Math.min(W * .3, 110), depth: 0, t: 2.5, n: 0, atk: 0, hurt: 0, last: -1, shield: 0 };
+  balls = []; addFx(W / 2, H * .22, 'СУПЕР-БОСС!', '#e8654a', 2.2, 40); haptic('heavy'); sfx('miss'); shake = .5;
+}
+const ATK_NAMES = ['Залп', 'Бомбопад', 'Волна', 'Стена', 'Змея', 'Пулемёт', 'Двойная змея', 'Змея сверху', 'Три змеи', 'Встречные змеи', 'Быстрая змея'];
+const rxf = () => 36 + Math.random() * (W - 72);
+function snake(n, x, v, amp, step, p0, kind, fq) { // цепочка шаров, извивающаяся по экрану (v < 0 — падает сверху)
+  for (let i = 0; i < n; i++) {
+    tBall(kind(i), x, v < 0 ? -40 - i * 62 : H + 40 + i * 62, v);
+    const b = balls[balls.length - 1]; b.amp = Math.min(amp, W / 2 - 40); b.ph = p0 + i * step; if (fq) b.fq = fq;
+  }
+}
+const SN = i => i % 3 === 2 ? 'explo' : 'bomb';
+const ATK = [
+  (h, v) => { // залп снизу
+    for (let i = 0; i < (h ? 4 : 3); i++) tBall('explo', rxf(), H + 40 + i * 45, 125 * v);
+    for (let i = 0; i < (h ? 5 : 3); i++) tBall('bomb', rxf(), H + 70 + i * 55, 135 * v);
+  },
+  (h, v) => { // бомбопад сверху + взрывные снизу
+    for (let i = 0; i < (h ? 7 : 5); i++) tBall('bomb', rxf(), -40 - i * 90, -200 * v);
+    for (let i = 0; i < (h ? 3 : 2); i++) tBall('explo', rxf(), H + 40 + i * 70, 125 * v);
+  },
+  (h, v) => { // волна: ряд чередуется бомба / взрывной
+    for (let i = 0; i < 6; i++) tBall(i % 2 ? 'explo' : 'bomb', (i + .5) * W / 6, H + 40 + i * 25, 120 * v);
+    if (h) for (let i = 0; i < 6; i++) tBall(i % 2 ? 'bomb' : 'explo', (i + .5) * W / 6, H + 240 + i * 25, 120 * v);
+  },
+  (h, v) => { // стена бомб с проходом: в проходе взрывные шарики
+    const n = Math.max(5, Math.floor(W / 62)), gap = Math.floor(Math.random() * (n - 1));
+    for (let i = 0; i < n; i++) tBall(i === gap || i === gap + 1 ? 'explo' : 'bomb', (i + .5) * W / n, H + 40, 115 * v);
+  },
+  (h, v) => { // змея: цепочка извивается по экрану
+    for (let i = 0; i < (h ? 9 : 7); i++) {
+      tBall(i % 3 === 2 ? 'explo' : 'bomb', W / 2, H + 40 + i * 62, 120 * v);
+      const b = balls[balls.length - 1]; b.amp = Math.min(W / 2 - 40, 110); b.ph = i * -.55;
+    }
+  },
+  (h, v) => { // пулемёт: быстрые бомбы очередью
+    for (let i = 0; i < (h ? 8 : 6); i++) tBall(i % 4 === 3 ? 'explo' : 'bomb', rxf(), H + 40 + i * 110, 300 * v);
+  },
+  (h, v) => { // двойная змея: две цепочки извиваются в противофазе
+    snake(h ? 8 : 6, W * .3, 120 * v, 48, -.55, 0, SN); snake(h ? 8 : 6, W * .7, 120 * v, 48, -.55, Math.PI, SN);
+  },
+  (h, v) => { // змея сверху: цепочка спускается вниз, взрывные шарики надо ловить на лету
+    snake(h ? 9 : 7, W / 2, -170 * v, 110, -.55, 0, SN);
+  },
+  (h, v) => { // три тонкие змеи рядом: взрывные в голове и в хвосте
+    const a = Math.min(40, W / 6 - 24);
+    for (let k = 0; k < 3; k++) snake(h ? 6 : 5, W * (k * 2 + 1) / 6, 115 * v, a, -.7, k * 2, i => i % 4 === 0 ? 'explo' : 'bomb');
+  },
+  (h, v) => { // встречные змеи: одна поднимается, другая падает
+    snake(h ? 8 : 6, W * .3, 125 * v, 80, -.55, 0, SN); snake(h ? 8 : 6, W * .7, -165 * v, 80, -.55, Math.PI, SN);
+  },
+  (h, v) => { // быстрая змея: быстро виляет и быстро летит
+    snake(h ? 9 : 7, W / 2, 230 * v, Math.min(W / 2 - 40, 130), -.7, 0, SN, 280);
+  }
+];
+function titanStep(dt) {
+  const T = titan, hard = mode >= 3;
+  const ph = T.hp < T.maxhp * .25 ? 2 : T.hp < T.maxhp * .55 ? 1 : 0, v = (hard ? 1.25 : 1) * (1 + .12 * ph);
+  T.t -= dt; T.hurt -= dt; T.atk -= dt; T.shield -= dt;
+  T.depth += ((T.atk > 0 ? 1 : 0) - T.depth) * Math.min(1, dt * 4);
+  if (T.t > 0) return;
+  let a; do { a = Math.floor(Math.random() * ATK.length); } while (a === T.last); T.last = a;
+  ATK[a](hard, v);
+  if (ph === 2) { let c; do { c = Math.floor(Math.random() * ATK.length); } while (c === a); ATK[c](hard, v); } // ярость: две атаки сразу
+  addFx(W / 2, H * .62, ATK_NAMES[a] + (ph === 2 ? ' + ещё!' : ''), '#ffb36b', 1, 24);
+  if (ph >= 1 && Math.random() < .45) { T.shield = 4; addFx(T.x, T.y - T.r, 'ЩИТ!', '#7fd8ff', 1.2, 30); }
+  T.atk = 3.4; T.t = 5.6 - ph * .9; haptic('heavy'); sfx('miss');
+}
+function hitTitan(b) {
+  if (!titan) return;
+  const T = titan;
+  if (T.shield > 0) { addFx(T.x, T.y, 'Щит!', '#7fd8ff', .6, 26); sfx('tick'); return; } // под щитом урона нет
+  T.hp--; T.hurt = .25; shake = .2;
+  burst(T.x, T.y, '#ff9f43', 22, 300); addFx(T.x, T.y, '−1', '#ff9f43', .7, 34); sfx('blast');
+  if (T.hp <= 0) titanDown();
+}
+function titanDown() {
+  const g = 200 * mult(); if (mode) score += g;
+  for (const c of ['#ffd23f', '#e8654a', '#b388ff']) burst(titan.x, titan.y, c, 40, 380);
+  shake = .8; sfx('blast'); notify('success'); save.coins += 30; save.st.titans++; qEvt('boss'); checkAch();
+  addFx(W / 2, H * .3, 'СУПЕР-БОСС ПОВЕРЖЕН! +' + g, '#ffd23f', 2.4, 26);
+  balls = []; titan = null; titanIn = 150; bossN += 2;
+  for (let i = 0; i < 3; i++) spawnOne({ speed: 110 }, 'star');
+  if (mode && lives < maxLives) spawnOne({ speed: 110 }, 'heart');
+}
+function drawTitan(now) {
+  const T = titan, sc = 1 - .42 * T.depth, r = T.r * sc, ph = T.hp < T.maxhp * .25 ? 2 : T.hp < T.maxhp * .55 ? 1 : 0;
+  const x = T.x + Math.sin(now / 900) * 12 + (ph === 2 ? (Math.random() - .5) * 4 : 0), y = T.y - 50 * T.depth + Math.sin(now / 600) * 6;
+  const hot = ['#b388ff', '#ff9f43', '#ff3b3b'][ph];
+  const poly = (p) => { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(x + q[0] * r, y + q[1] * r) : ctx.moveTo(x + q[0] * r, y + q[1] * r)); ctx.stroke(); };
+  ctx.globalAlpha = 1 - .35 * T.depth;
+  let g = ctx.createRadialGradient(x, y, r * .3, x, y, r * 2.4); // аура и орбиты огней
+  g.addColorStop(0, hot + '66'); g.addColorStop(1, hot + '00');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, 6.29); ctx.fill();
+  ctx.fillStyle = hot;
+  for (let i = 0; i < 6; i++) { const a = now / 700 + i * 1.047; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 1.45, y + Math.sin(a) * r * .5 - r * .1, Math.max(3, 6 * sc), 0, 6.29); ctx.fill(); }
+  const horn = (bx, by, tx, ty, w) => { ctx.beginPath(); ctx.moveTo(bx - w, by); ctx.lineTo(tx, ty); ctx.lineTo(bx + w, by); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+  ctx.fillStyle = '#2a1038'; ctx.strokeStyle = '#c9a14a'; ctx.lineWidth = Math.max(2, 3 * sc); // корона из рогов
+  horn(x, y - r * .9, x, y - r * 1.8, r * .16); horn(x - r * .5, y - r * .8, x - r * .95, y - r * 1.55, r * .14); horn(x + r * .5, y - r * .8, x + r * .95, y - r * 1.55, r * .14);
+  horn(x - r * .8, y - r * .5, x - r * 1.35, y - r * 1.05, r * .12); horn(x + r * .8, y - r * .5, x + r * 1.35, y - r * 1.05, r * .12);
+  g = ctx.createRadialGradient(x - r * .3, y - r * .4, r * .1, x, y, r * 1.1); // броня-тело
+  g.addColorStop(0, '#6b2f86'); g.addColorStop(.6, '#3a1442'); g.addColorStop(1, '#14081c');
+  ctx.fillStyle = T.hurt > 0 ? '#ffffff' : g; ctx.beginPath(); ctx.ellipse(x, y, r * .92, r, 0, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = hot; ctx.lineWidth = Math.max(2, 3 * sc); ctx.stroke();
+  if (ph >= 1) { // трещины разгораются по мере потери здоровья
+    ctx.lineWidth = Math.max(2, (ph === 2 ? 5 : 3) * sc);
+    poly([[-.75, -.25], [-.5, -.05], [-.6, .2], [-.35, .38]]); poly([[.7, -.3], [.45, -.12], [.55, .12]]); poly([[.1, -.85], [.22, -.6], [.05, -.4]]);
+  }
+  const e = T.atk > 0 ? '#ff3b3b' : '#ffd23f'; // третий глаз и два боковых
+  ctx.fillStyle = e; ctx.beginPath(); ctx.arc(x, y - r * .52, r * .11, 0, 6.29); ctx.fill();
+  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + sx * r * .38, y - r * .1, r * .19, r * .26, sx * .5, 0, 6.29); ctx.fill(); }
+  ctx.fillStyle = '#14081c'; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + sx * r * .38, y - r * .1, r * .05, r * .2, sx * .5, 0, 6.29); ctx.fill(); }
+  const op = T.atk > 0 ? .3 : .13, my = y + r * .52, mh = r * op, rx = r * .52; // пасть: открывается при атаке
+  ctx.fillStyle = '#0b040f'; ctx.beginPath(); ctx.ellipse(x, my, rx, mh, 0, 0, 6.29); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.ellipse(x, my, rx, mh, 0, 0, 6.29); ctx.clip(); ctx.fillStyle = '#f4efe2';
+  for (let i = 0; i < 7; i++) {
+    const tx = x - rx + (i + .5) * rx * 2 / 7, w = rx / 7;
+    ctx.beginPath(); ctx.moveTo(tx - w, my - mh); ctx.lineTo(tx, my - mh + mh * .8); ctx.lineTo(tx + w, my - mh); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx - w, my + mh); ctx.lineTo(tx, my + mh - mh * .8); ctx.lineTo(tx + w, my + mh); ctx.fill();
+  }
+  ctx.restore();
+  if (T.shield > 0) { // двойное кольцо щита
+    ctx.globalAlpha = .5 + .3 * Math.sin(now / 120); ctx.strokeStyle = '#7fd8ff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, 6.29); ctx.stroke();
+    ctx.setLineDash([12, 9]); ctx.lineDashOffset = -now / 25; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r * 1.5, 0, 6.29); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.globalAlpha = 1;
+  const bw = W * .8, bx = (W - bw) / 2, f = Math.max(0, T.hp) / T.maxhp; // полоска здоровья с метками фаз
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx - 2, 64, bw + 4, 20);
+  ctx.fillStyle = hot; ctx.fillRect(bx, 66, bw * f, 16);
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; for (const m of [.25, .55]) ctx.fillRect(bx + bw * m - 1, 64, 2, 20);
+  ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('СУПЕР-БОСС  ' + Math.max(0, T.hp) + '/' + T.maxhp + (ph === 2 ? '  · ЯРОСТЬ' : ph === 1 ? '  · ФАЗА 2' : ''), W / 2, 74);
+}
+
+function chainPop(b) {
+  if (b.type !== 'normal') return;
+  const R = 90 + 25 * save.up.chain, q = [b]; let n = 0;
+  while (q.length) {
+    const c = q.pop();
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const o = balls[i]; if (o.type !== 'normal' || o.color !== b.color) continue;
+      const dx = o.cx - c.cx, dy = o.y - c.y; if (dx * dx + dy * dy > R * R) continue;
+      balls.splice(i, 1); q.push(o); n++; registerHit(o.cx, o.y);
+      const g = mult(); if (mode) { score += g; save.st.pops++; qEvt('pops'); }
+      addFx(o.cx, o.y, mode ? '+' + g : '', '#f2b84b'); burst(o.cx, o.y, ballCol(o), 8);
+    }
+  }
+  if (n) { if (mode) { save.st.chains += n; qEvt('chain', n); } addFx(b.cx, b.y - 36, 'Цепь ×' + (n + 1), '#8cc4ff', .9, 26); sfx('chime'); haptic('medium'); }
+}
+const MILES = { 10:'Круто!', 25:'Отлично!', 50:'Невероятно!', 100:'ЛЕГЕНДА!' };
+function bossDown(b) {
+  bossN++; if (mode) { save.st.bosses++; qEvt('boss'); checkAch(); }
+  const g = 50 * mult(); if (mode) score += g;
+  burst(b.cx, b.y, '#ffd23f', 40, 320); burst(b.cx, b.y, '#e8654a', 30, 260); shake = .4; sfx('blast'); notify('success');
+  addFx(b.cx, b.y, mode ? 'БОСС! +' + g : '', '#ffd23f', 1.4, 30);
+  if (mode === 5) { timeLeft += 8; addFx(b.cx, b.y - 40, '+8 с', PW.time, 1.2, 26); }
+  spawnOne({ speed: 110 }, 'star'); spawnOne({ speed: 110 }, 'star'); if (mode && lives < maxLives) spawnOne({ speed: 110 }, 'heart');
+}
+function registerHit(x, y) {
+  combo++; maxCombo = Math.max(maxCombo, combo); qEvt('combo', combo);
+  if (MILES[combo]) { addFx(W / 2, H * .45, MILES[combo], '#ffd23f', 1.2, 36); burst(W / 2, H * .45, '#ffd23f', 30, 240); sfx('chime'); }
+  if (mode && combo % REGEN_EVERY === 0 && lives < maxLives) { lives++; addFx(x, y - 30, '+1 HP', '#5cc8b0'); notify('success'); sfx('chime'); }
+}
+function usePower(b) {
+  haptic('medium'); qEvt('pw'); burst(b.cx, b.y, PW[b.type], 16, 200); const m = mult();
+  if (b.type === 'heart') {
+    sfx('chime');
+    if (mode && lives < maxLives) { lives++; addFx(b.cx, b.y, '+1 HP', PW.heart); }
+    else { const g = 5 * m; if (mode) score += g; addFx(b.cx, b.y, mode ? '+' + g : '', PW.heart); }
+  } else if (b.type === 'freeze') {
+    sfx('freeze'); freezeT = 5 + 2 * save.up.frz; const g = 2 * m; if (mode) score += g; addFx(b.cx, b.y, 'Заморозка!', PW.freeze);
+  } else if (b.type === 'star') {
+    sfx('chime'); const g = 10 * m; if (mode) score += g; addFx(b.cx, b.y, mode ? '+' + g : '', PW.star);
+  } else if (b.type === 'time') {
+    sfx('chime'); timeLeft += 5; addFx(b.cx, b.y, '+5 с', PW.time);
+  } else if (b.type === 'x2') {
+    sfx('chime'); x2T = 10; addFx(b.cx, b.y, 'Очки ×2!', PW.x2);
+  } else if (b.type === 'blast') {
+    sfx('blast'); shake = .25; addFx(b.cx, b.y, 'Взрыв!', PW.blast);
+    const list = balls.slice(); balls = [];
+    for (const o of list) {
+      if (o.type === 'bomb') { addFx(o.cx, o.y, '✓', '#5cc8b0'); burst(o.cx, o.y, '#5cc8b0', 6, 120); continue; }  // бомбы обезврежены
+      if (o.type === 'blast') continue;
+      if (o.type === 'boss') { o.hp -= 3; if (o.hp > 0) { balls.push(o); burst(o.cx, o.y, '#e8654a', 12, 200); } else bossDown(o); continue; }
+      if (o.type === 'explo') { hitTitan(o); continue; }
+      burst(o.cx, o.y, ballCol(o), 8, 200);
+      registerHit(o.cx, o.y);
+      if (PW[o.type]) { usePower(o); continue; }
+      const g = o.maxhp * mult(); if (mode) score += g;
+      addFx(o.cx, o.y, mode ? '+' + g : '', '#f2b84b');
+    }
+  }
+}
+
+function showGoal() {
+  goalHit = true; paused = true;
+  const before = [1,2,3,4,5].filter(isUnlocked);
+  if (save.best[mode] < GOAL) { save.best[mode] = GOAL; persist(); } // порог засчитан, сложность открыта
+  const opened = [1,2,3,4,5].filter(i => isUnlocked(i) && !before.includes(i)).map(i => '«' + MODES[i].n + '»');
+  $('goalX').textContent = opened.length ? 'Открыта сложность ' + opened.join(', ') + '!' : 'Отличный результат! Продолжаем или выходим?';
+  showScreen('goal'); notify('success'); sfx('chime');
+}
+
+// ---------- тапы ----------
+function drawOrder() { return balls.filter(b => b.type === 'bomb').concat(balls.filter(b => b.type !== 'bomb')); }
+function hit(px, py) {
+  if (!running || paused) return;
+  const ord = drawOrder();
+  for (let k = ord.length - 1; k >= 0; k--) {
+    const b = ord[k], dx = px - b.cx, dy = py - b.y;
+    if (dx * dx + dy * dy > (b.r * (1.3 + .1 * save.up.reach)) ** 2) continue;
+    const i = balls.indexOf(b);
+    if (b.type === 'bomb') {
+      balls.splice(i, 1); combo = 0; shake = .35; haptic('heavy'); sfx('boom'); if (mode === 5) timeLeft -= 3; burst(b.cx, b.y, '#e8654a', 26, 280); burst(b.cx, b.y, '#f2b84b', 14, 200); updateHud();
+      if (mode === 0) { tutEvt('bomb', b); return; }
+      if (mode === 5) addFx(b.cx, b.y, '−3 с', '#e8654a');
+      else { addFx(b.cx, b.y, '-1 HP', '#e8654a'); loseLife(); }
+      return;
+    }
+    if (b.type === 'boss' && b.off) { addFx(b.cx, b.y, 'Неуязвим!', '#aab4d8'); return; }
+    b.hp--; registerHit(b.cx, b.y);
+    if (b.hp > 0) { b.flash = .15; haptic('medium'); sfx('tick'); burst(b.cx, b.y, ballCol(b), 4, 110); updateHud(); return; }
+    balls.splice(i, 1);
+    if (b.type === 'boss') bossDown(b);
+    else if (b.type === 'explo') {
+      const g = 5 * mult(); if (mode) score += g; haptic('heavy');
+      addFx(b.cx, b.y, mode ? '+' + g : '', '#ff7a3d'); burst(b.cx, b.y, '#ff7a3d', 14, 240); hitTitan(b);
+    }
+    else if (PW[b.type]) usePower(b);
+    else {
+      const gain = b.maxhp * mult();
+      if (mode) score += gain;
+      haptic('light'); sfx('pop'); burst(b.cx, b.y, ballCol(b), 10); if (mode) { save.st.pops++; qEvt('pops'); } chainPop(b);
+      addFx(b.cx, b.y, mode ? '+' + gain : '', b.type === 'tough' ? '#b9a2ff' : b.type === 'double' ? '#8cc4ff' : '#f2b84b');
+    }
+    updateHud();
+    if (mode === 0) tutEvt('pop', b);
+    else if (mode <= 3 && !goalHit && score >= GOAL) showGoal();
+    return;
+  }
+  if (titan && (px - titan.x) ** 2 + (py - titan.y) ** 2 < (titan.r * 1.1) ** 2) { addFx(px, py, 'Нужен взрыв!', '#ff9f43'); return; }
+  resetCombo(); // тап мимо
+}
+cv.addEventListener('pointerdown', (e) => hit(e.clientX, e.clientY));
+
+// ---------- отрисовка ----------
+function drawBall(b, t) {
+  const x = b.cx, y = b.y, r = b.r;
+  if (b.type === 'bomb') {
+    const bgl = ctx.createRadialGradient(x, y, r * .5, x, y, r * 1.9);
+    bgl.addColorStop(0, 'rgba(232,101,74,.4)'); bgl.addColorStop(1, 'rgba(232,101,74,0)');
+    ctx.fillStyle = bgl; ctx.beginPath(); ctx.arc(x, y, r * 1.9, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#0d0f24'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#e8654a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.stroke();
+    ctx.strokeStyle = '#ede6d6'; ctx.beginPath(); ctx.moveTo(x + r * .3, y - r * .9); ctx.quadraticCurveTo(x + r * .7, y - r * 1.5, x + r * 1.1, y - r * 1.3); ctx.stroke();
+    ctx.fillStyle = Math.floor(t / 120) % 2 ? '#f2b84b' : '#e8654a'; ctx.beginPath(); ctx.arc(x + r * 1.1, y - r * 1.3, 5, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#e8654a'; ctx.font = `700 ${r}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y + 2);
+    return;
+  }
+  const col = ballCol(b);
+  const g = ctx.createRadialGradient(x, y, r * .2, x, y, r * 2.1);
+  g.addColorStop(0, col + '55'); g.addColorStop(1, col + '00');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.1, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = 'rgba(237,230,214,.35)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x, y + r * 1.1); ctx.quadraticCurveTo(x + 8 * Math.sin(t / 300 + b.ph), y + r * 1.8, x, y + r * 2.4); ctx.stroke();
+  ctx.fillStyle = b.flash > 0 ? '#ffffff' : col;
+  ctx.beginPath(); ctx.ellipse(x, y, r * .85, r, 0, 0, 6.29); ctx.fill();
+  const sh = ctx.createRadialGradient(x - r * .3, y - r * .35, r * .05, x, y, r * 1.05);
+  sh.addColorStop(0, 'rgba(255,255,255,.55)'); sh.addColorStop(.45, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.3)');
+  ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(x, y, r * .85, r, 0, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - 5, y + r + 6); ctx.lineTo(x + 5, y + r + 6); ctx.lineTo(x, y + r - 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(x - r * .35, y - r * .4, r * .16, r * .3, .5, 0, 6.29); ctx.fill();
+  if (b.type === 'boss') {
+    const pulse = .5 + .5 * Math.sin(t / 140), ink = '#14183a';
+    if (b.ghost) { // ПРИЗРАК: волнистый хвост, нимб, пустые глаза с голубым огнём
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - r * .8, y + r * .45);
+      for (let i = 0; i <= 8; i++) ctx.lineTo(x - r * .8 + i * r * .2, y + r * (1.0 + (i % 2 ? .3 : .02) + .06 * Math.sin(t / 200 + i)));
+      ctx.lineTo(x + r * .8, y + r * .45); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#7ff0ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y - r * 1.1 + pulse * 3, r * .38, r * .1, 0, 0, 6.29); ctx.stroke();
+      ctx.fillStyle = ink; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + sx * r * .33, y - r * .12, r * .18, r * .26, sx * .25, 0, 6.29); ctx.fill(); }
+      ctx.fillStyle = '#7ff0ff'; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(x + sx * r * .33, y - r * .08 + pulse * 2, r * .07, 0, 6.29); ctx.fill(); }
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(x, y + r * .38, r * .14, r * (.2 + pulse * .04), 0, 0, 6.29); ctx.fill();
+    } else { // СТРЕЛОК: броня с заклёпками, шипы, забрало, пушка с зарядкой
+      ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, r * .85, r, 0, 0, 6.29); ctx.clip();
+      ctx.fillStyle = 'rgba(30,22,40,.85)'; ctx.fillRect(x - r, y + r * .12, r * 2, r * .22);
+      ctx.fillStyle = '#c9a14a'; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(x + i * r * .24, y + r * .23, 3, 0, 6.29); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = '#2b2f45';
+      for (const sx of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(x + sx * r * .4 - r * .1, y - r * .92); ctx.lineTo(x + sx * r * .4, y - r * 1.3); ctx.lineTo(x + sx * r * .4 + r * .1, y - r * .92); ctx.fill(); }
+      ctx.fillStyle = ink; ctx.fillRect(x - r * .56, y - r * .36, r * 1.12, r * .28);
+      ctx.fillStyle = b.rage ? '#ff3b3b' : '#ffd23f'; for (const sx of [-1, 1]) ctx.fillRect(x + sx * r * .3 - r * .15, y - r * .27, r * .3, r * .1);
+      const ch = b.cd !== undefined && b.cd < .6 ? 1 - b.cd / .6 : 0; // перед выстрелом пушка разгорается
+      ctx.fillStyle = '#2b2f45'; ctx.fillRect(x - r * .17, y + r * .92, r * .34, r * .36);
+      ctx.fillStyle = 'rgba(255,130,60,' + (.35 + .65 * ch) + ')'; ctx.beginPath(); ctx.arc(x, y + r * 1.3, r * (.12 + .12 * ch), 0, 6.29); ctx.fill();
+    }
+    if (b.rage) { ctx.strokeStyle = 'rgba(255,59,59,' + (.4 + .4 * pulse) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(x, y, r * 1.0, r * 1.12, 0, 0, 6.29); ctx.stroke(); }
+    const bw = r * 1.8, by = y - r - 26;
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x - bw / 2 - 2, by - 2, bw + 4, 13);
+    ctx.fillStyle = b.rage ? '#ff3b3b' : b.ghost ? '#9b7fff' : '#e8654a'; ctx.fillRect(x - bw / 2, by, bw * Math.max(0, b.hp) / b.maxhp, 9);
+    ctx.fillStyle = '#fff'; ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.ghost ? 'ПРИЗРАК' : 'СТРЕЛОК', x, by - 9);
+  }
+  if (PWG[b.type]) {
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r * 1.3 + Math.sin(t / 180) * 3, 0, 6.29); ctx.stroke();
+    ctx.fillStyle = '#14183a'; ctx.font = `700 ${Math.round(r * 1.1)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(PWG[b.type], x, y + 1);
+  }
+  if (b.maxhp > 1 && b.type !== 'boss') for (let k = 0; k < b.maxhp; k++) {
+    ctx.fillStyle = k < b.hp ? '#ede6d6' : 'rgba(237,230,214,.2)';
+    ctx.beginPath(); ctx.arc(x - (b.maxhp - 1) * 6 + k * 12, y + 2, 4, 0, 6.29); ctx.fill();
+  }
+}
+
+function loop(now) {
+  try { frame(now); } catch (e) { console.error(e); }
+  requestAnimationFrame(loop);
+}
+function frame(now) {
+  if (W !== innerWidth || H !== innerHeight) resize();
+  const dt = Math.max(0, Math.min((now - last) / 1000, .05)); last = now;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (shake > 0) { shake -= dt; ctx.translate((Math.random() - .5) * 10, (Math.random() - .5) * 10); }
+  drawSky(now, dt);
+  if (titan) drawTitan(now);
+
+  if (running && !paused) {
+    elapsed += dt;
+    const sf = freezeT > 0 ? .35 : 1; if (freezeT > 0) freezeT -= dt; if (x2T > 0) x2T -= dt;
+    if (mode === 0) {
+      tutT -= dt; const s = TUT[tutStep];
+      if (s && (!s.info || s.cycle) && tutT <= 0 && !balls.length) spawnOne({ speed: 95 }, s.cycle ? s.cycle[tutCycle++ % s.cycle.length] : s.type);
+    } else {
+      const d = diff(); spawnT -= dt * sf;
+      rainIn -= dt; if (rainLeft > 0) rainLeft -= dt;
+      if (rainIn <= 0 && rainLeft <= 0 && !titan) { rainLeft = 7; rainIn = 40 + Math.random() * 20; addFx(W / 2, H * .35, 'Дождь шариков!', '#f2b84b', 1.8, 34); notify('success'); }
+      bossIn -= dt;
+      if (mode >= 2 && !titan && bossIn <= 0 && rainLeft <= 0 && !balls.some(o => o.type === 'boss')) { spawnBoss(); bossIn = 70 + Math.random() * 20; }
+      titanIn -= dt;
+      if (!titan && mode >= 2 && mode !== 5 && titanIn <= 0 && rainLeft <= 0 && !balls.some(o => o.type === 'boss')) startTitan();
+      if (titan) titanStep(dt);
+      if (spawnT <= 0 && !titan) {
+        if (rainLeft > 0) { spawnOne(Object.assign({}, d, { bomb: 0, tough: 0, pw: 0 })); spawnT = .24; }
+        else {
+          const n = 1 + Math.floor(Math.random() * d.burst);
+          for (let k = 0; k < n; k++) spawnOne(d);
+          spawnT = d.interval + Math.random() * .3;
+        }
+      }
+    }
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const b = balls[i]; b.y -= b.v * dt * sf; b.flash -= dt;
+      b.cx = b.x + Math.sin(now / (b.fq || (b.amp > 8 ? 420 : 700)) + b.ph) * (b.amp || 8);
+      if (b.type === 'boss') bossAI(b, dt * sf);
+      if (b.v < 0 && b.y > H + b.r * 3) { balls.splice(i, 1); continue; } // упавшие бомбы без штрафа
+      if (b.v > 0 && b.y < -b.r * 3) {
+        balls.splice(i, 1);
+        if (b.type === 'explo' && titan && titan.hp < titan.maxhp * .55) { titan.hp++; addFx(titan.x, titan.y + 40, '+1 исцеление', '#5cc8b0', .9, 22); }
+        if (mode === 0) { if (b.type !== 'bomb' && !PW[b.type]) combo = 0; updateHud(); tutEvt('esc', b); }
+        else if (b.type !== 'bomb' && b.type !== 'explo' && !PW[b.type]) { combo = 0; haptic('heavy'); sfx('miss'); loseLife(); if (!running) break; }
+      }
+    }
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], o = balls[j], dx = a.cx - o.cx, dy = a.y - o.y, m = (a.r + o.r) * 0.95;
+      if (dx * dx + dy * dy < m * m) {
+        const sh = (dx >= 0 ? 1 : -1) * 140 * dt;
+        a.x = Math.min(W - a.r, Math.max(a.r, a.x + sh)); o.x = Math.min(W - o.r, Math.max(o.r, o.x - sh));
+      }
+    }
+    if (mode === 5 && running) { timeLeft -= dt; if (timeLeft <= 0) end(); }
+    if (running) updateHud();
+  } else if (!running && save.set.bg) bgStep(dt, now);
+  for (const b of drawOrder()) { if (b.off) ctx.globalAlpha = .3; drawBall(b, now); ctx.globalAlpha = 1; }
+  if (!running && save.set.bg) bgDraw(now);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; }
+    p.vy += 420 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    ctx.globalAlpha = Math.min(1, p.life * 1.5); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 6.29); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (running && mode === 5 && timeLeft < 10) { ctx.fillStyle = 'rgba(232,101,74,' + (.07 + .06 * Math.sin(now / 150)) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+  if (running && x2T > 0) {
+    ctx.fillStyle = '#b388ff'; ctx.font = '700 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('×2  ' + Math.ceil(x2T), W / 2, freezeT > 0 ? 98 : 74);
+  }
+  if (running && freezeT > 0) {
+    ctx.fillStyle = 'rgba(127,216,255,.10)'; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.fillStyle = '#7fd8ff'; ctx.font = '700 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('❄ ' + Math.ceil(freezeT), W / 2, 74);
+  }
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.t += dt;
+    const dur = f.dur || .6;
+    if (f.t > dur) { fx.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.min(1, (1 - f.t / dur) * 1.6); ctx.fillStyle = f.color; ctx.font = '700 ' + (f.size || 24) + 'px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(f.text, f.x, f.y - (f.dur ? 0 : f.t * 70)); ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- фон меню ----------
+let bgBalls = [], bgFx = [], bgT = 0, bgCombo = 0;
+function bgSpawn() {
+  const roll = Math.random();
+  const type = roll < .18 ? 'bomb' : roll < .26 ? 'tough' : roll < .38 ? 'double' : 'normal';
+  const r = type === 'tough' ? 38 : type === 'double' ? 33 : 26 + Math.random() * 12, hp = type === 'tough' ? 3 : type === 'double' ? 2 : 1;
+  bgBalls.push({ type, r, x: r + Math.random() * (W - 2 * r), cx: 0, y: H + r, v: 55 + Math.random() * 55, ph: Math.random() * 6.28,
+    hp, maxhp: hp, flash: 0, color: COLORS[Math.floor(Math.random() * COLORS.length)],
+    popY: Math.random() < .85 ? H * (.12 + Math.random() * .7) : 0 });
+}
+function bgStep(dt, now) {
+  bgT -= dt; if (bgT <= 0) { bgT = .5 + Math.random() * .7; bgSpawn(); }
+  for (let i = bgBalls.length - 1; i >= 0; i--) {
+    const b = bgBalls[i]; b.y -= b.v * dt; b.cx = b.x + Math.sin(now / 700 + b.ph) * 8;
+    if (b.popY && b.y < b.popY) {
+      bgBalls.splice(i, 1);
+      if (b.type === 'bomb') { bgCombo = 0; bgFx.push({ x: b.cx, y: b.y, t: 0, text: '−1 HP', color: '#e8654a' }); }
+      else { bgCombo++; bgFx.push({ x: b.cx, y: b.y, t: 0, text: String(bgCombo), color: '#f2b84b' }); }
+    } else if (b.y < -b.r * 3) { bgBalls.splice(i, 1); if (b.type !== 'bomb') bgCombo = 0; }
+  }
+  for (let i = bgFx.length - 1; i >= 0; i--) { bgFx[i].t += dt; if (bgFx[i].t > .9) bgFx.splice(i, 1); }
+}
+function bgDraw(now) {
+  ctx.globalAlpha = .6;
+  for (const b of bgBalls.filter(b => b.type === 'bomb').concat(bgBalls.filter(b => b.type !== 'bomb'))) drawBall(b, now);
+  for (const f of bgFx) {
+    ctx.globalAlpha = (1 - f.t / .9) * .9; ctx.strokeStyle = f.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(f.x, f.y, 20 + f.t * 120, 0, 6.29); ctx.stroke();
+    ctx.fillStyle = f.color; ctx.font = '700 28px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(f.text, f.x, f.y - f.t * 50);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- звук (синтез через Web Audio, без файлов) ----------
+let AC = null, musicG, sfxG, mbus, noiseBuf, nextT = 0, bar = 0, beat = 0;
+const CH = [[110, 130.81, 164.81], [87.31, 110, 130.81], [130.81, 164.81, 196], [98, 123.47, 146.83]]; // Am F C G
+const CHT = [[110, 130.81, 155.56], [103.83, 123.47, 146.83]]; // тревожные аккорды для супер-босса
+function ensureAudio() {
+  try {
+    if (!AC) {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      AC = new C(); musicG = AC.createGain(); sfxG = AC.createGain(); mbus = AC.createGain();
+      const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+      const dly = AC.createDelay(2); dly.delayTime.value = .42;
+      const fb = AC.createGain(); fb.gain.value = .38; const wet = AC.createGain(); wet.gain.value = .45;
+      mbus.connect(lp); lp.connect(musicG); lp.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(musicG);
+      musicG.connect(AC.destination); sfxG.connect(AC.destination);
+      noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      applyVol(); nextT = AC.currentTime + .2; setInterval(musicTick, 300);
+    }
+    if (AC.state === 'suspended' && !document.hidden) AC.resume();
+  } catch (e) {}
+}
+function applyVol() {
+  if (!AC) return;
+  musicG.gain.setTargetAtTime(save.set.music * .7, AC.currentTime, .05);
+  sfxG.gain.setTargetAtTime(save.set.sfx, AC.currentTime, .05);
+}
+function tone(f, t, dur, vol, type, att) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(mbus); o.start(t); o.stop(t + dur + .05);
+}
+function musicTick() {
+  if (!AC || AC.state !== 'running') return;
+  if (save.set.music < .01) { nextT = AC.currentTime + .3; return; }
+  while (nextT < AC.currentTime + 1.2) {
+    if (titan) {
+      const ch = CHT[bar % 2];
+      tone(ch[0] / 2, nextT, .32, .1, 'sawtooth', .01);
+      if (beat % 2) tone(ch[Math.floor(Math.random() * 3)] * 4, nextT, .3, .07, 'triangle', .01);
+      nextT += .3;
+    } else {
+      const ch = CH[bar % 4];
+      if (beat === 0) for (const f of ch) tone(f, nextT, 6.5, .05, 'sine', 2);
+      if (Math.random() < .8) tone(ch[Math.floor(Math.random() * 3)] * (Math.random() < .5 ? 4 : 2), nextT, 1.8, .07, 'triangle', .02);
+      nextT += .75;
+    }
+    if (++beat >= 8) { beat = 0; bar++; }
+  }
+}
+function noise(t, dur, f0, vol, type, f1) {
+  const s = AC.createBufferSource(); s.buffer = noiseBuf;
+  const f = AC.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(sfxG); s.start(t); s.stop(t + dur + .02);
+}
+function blip(t, f0, f1, dur, vol, type) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine';
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g); g.connect(sfxG); o.start(t); o.stop(t + dur + .02);
+}
+function sfx(k) {
+  if (!AC || AC.state !== 'running' || save.set.sfx < .01) return;
+  try {
+    const t = AC.currentTime;
+    if (k === 'pop') { noise(t, .09, 900, .35, 'lowpass', 250); blip(t, 260 + Math.min(combo, 20) * 12, 110, .1, .3); }
+    else if (k === 'tick') blip(t, 420, 380, .05, .25, 'triangle');
+    else if (k === 'boom') { noise(t, .7, 1400, .9, 'lowpass', 90); blip(t, 140, 35, .5, .9); }
+    else if (k === 'miss') blip(t, 320, 140, .25, .35);
+    else if (k === 'chime') { blip(t, 660, 660, .25, .25); blip(t + .12, 990, 990, .35, .25); }
+    else if (k === 'over') { blip(t, 400, 300, .3, .3, 'triangle'); blip(t + .25, 300, 200, .5, .3, 'triangle'); }
+    else if (k === 'freeze') { blip(t, 1200, 600, .4, .2); blip(t + .06, 1800, 900, .35, .15); }
+    else if (k === 'blast') { noise(t, .35, 2500, .45, 'bandpass', 500); blip(t, 300, 80, .3, .45); }
+  } catch (e) {}
+}
+['pointerdown', 'touchend', 'click'].forEach(ev => addEventListener(ev, ensureAudio, { passive: true }));
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) sfx('tick'); });
+document.addEventListener('visibilitychange', () => {
+  if (AC) document.hidden ? AC.suspend() : AC.resume();
+  if (document.hidden && running && !paused) { paused = true; showScreen('pause'); }
+});
+try { tg.onEvent('deactivated', () => AC && AC.suspend()); tg.onEvent('activated', () => AC && AC.resume()); } catch (e) {}
+
+// ---------- настройки ----------
+let setBack = 'menu';
+function syncSettings() {
+  $('musicR').value = Math.round(save.set.music * 100); $('sfxR').value = Math.round(save.set.sfx * 100);
+  $('bgSw').textContent = save.set.bg ? 'Вкл' : 'Выкл'; $('bgSw').setAttribute('aria-pressed', save.set.bg);
+}
+function openSettings(from) { setBack = from; syncSettings(); showScreen('settings'); }
+$('menuSet').onclick = () => openSettings('menu');
+$('menuShop').onclick = () => showShop('menu');
+$('modesShop').onclick = () => showShop('modes');
+$('shopBack').onclick = () => { shopBack === 'modes' ? showModes() : showScreen('menu'); };
+$('modesSet').onclick = () => openSettings('modes');
+$('setBack').onclick = () => { setBack === 'modes' ? showModes() : showScreen('menu'); };
+$('musicR').oninput = (e) => { save.set.music = +e.target.value / 100; applyVol(); };
+$('musicR').onchange = persist;
+$('sfxR').oninput = (e) => { save.set.sfx = +e.target.value / 100; applyVol(); };
+$('sfxR').onchange = () => { persist(); sfx('pop'); };
+$('bgSw').onclick = () => { save.set.bg = !save.set.bg; if (!save.set.bg) { bgBalls = []; bgFx = []; } syncSettings(); persist(); };
+
+// ---------- кнопки ----------
+$('menuPlay').onclick = () => { save.tut ? showModes() : start(0); };
+$('modesBack').onclick = () => showScreen('menu');
+$('toModes').onclick = showModes;
+$('tutNext').onclick = () => { if (tutStep >= TUT.length - 1) return finishTutorial(); tutStep++; balls = []; tutT = .4; tutShow(); };
+$('goalGo').onclick = () => { $('goal').classList.add('hidden'); paused = false; };
+$('goalMenu').onclick = () => { save.prev[mode] = score; save.coins += Math.floor(score / 10); persist(); stopRun(); showScreen('menu'); };
+$('exit').onclick = () => { if (!running || paused) return; paused = true; showScreen('pause'); };
+$('pauseGo').onclick = () => { $('pause').classList.add('hidden'); paused = false; };
+$('pauseEnd').onclick = () => { if (mode === 0) { stopRun(); showModes(); } else end(); };
+loadSave(); syncSettings();
+last = performance.now(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
